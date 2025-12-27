@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>世界廚神食譜大全 - TONY STUDIO</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Poppins:wght@600;800&display=swap');
+        
+        /* --- Base Styles --- */
+        body { background-color: #1c1917; color: #e5e5e5; font-family: 'Poppins', 'Noto Sans TC', sans-serif; }
+        .font-title { font-family: 'Poppins', 'Noto Sans TC', sans-serif; }
+        .hidden { display: none !important; }
+
+        /* --- Effects & Patterns --- */
+        .text-glow { text-shadow: 0 0 15px rgba(251, 146, 60, 0.6), 0 0 40px rgba(245, 158, 11, 0.4); }
+        .main-button-glow { box-shadow: 0 0 25px rgba(251, 146, 60, 0.6); }
+        .bg-pattern { position: fixed; inset: 0; z-index: -1; background-color: #1c1917; opacity: 0.8; background-image: radial-gradient(#44403c 1px, #1c1917 1px); background-size: 28px 28px; }
+        .main-gradient-text { background-image: linear-gradient(to right, #fb923c, #f59e0b); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .glass-panel { background-color: rgba(23, 23, 23, 0.6); backdrop-filter: blur(12px); border: 1px solid rgba(64, 64, 64, 0.5); }
+
+        /* --- Animation & Transitions --- */
+        .fade-in { animation: fadeIn 0.5s ease-in-out; }
+        .dish-item { transition: opacity 0.3s, transform 0.3s; }
+        .fade-in-image { animation: fadeInImage 0.8s ease-in-out forwards; opacity: 0;}
+        .loader {
+            width: 48px;
+            height: 48px;
+            border: 5px solid #FFF;
+            border-bottom-color: #FF3D00;
+            border-radius: 50%;
+            display: inline-block;
+            box-sizing: border-box;
+            animation: rotation 1s linear infinite;
+        }
+
+        /* Sound Wave Animation */
+        .sound-wave {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            height: 20px;
+        }
+        .bar {
+            width: 3px;
+            height: 100%;
+            background-color: #fb923c;
+            animation: sound 0s -0.4s linear infinite alternate;
+        }
+        .sound-wave.playing .bar { animation-duration: 0.5s; }
+        @keyframes sound { 0% { height: 20%; opacity: 0.5; } 100% { height: 100%; opacity: 1; } }
+
+        @keyframes rotation { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes fadeInImage { from { opacity: 0; } to { opacity: 1; } }
+
+    </style>
+</head>
+<body class="text-neutral-200 min-h-screen relative flex flex-col">
+    <div class="bg-pattern"></div>
+
+    <!-- Main Container -->
+    <div id="app-container" class="w-full max-w-7xl mx-auto p-4 sm:p-6 md:p-8 relative z-10 flex-grow flex flex-col">
+        
+        <!-- Header (Only shown when not in Landing View) -->
+        <header id="main-header" class="hidden relative flex justify-center items-center mb-10 fade-in">
+            <div class="absolute left-0 top-1/2 -translate-y-1/2">
+                <button id="back-button" class="hidden flex items-center gap-2 px-3 py-2 text-sm text-neutral-300 bg-black/20 rounded-full hover:bg-black/30 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+                    <span id="back-button-text" class="hidden md:inline"></span>
+                </button>
+            </div>
+            <div class="text-center flex flex-col items-center">
+              <img src="https://i.postimg.cc/fT2sQW09/1.png" alt="TONY STUDIO Logo" class="h-12 mb-2 object-contain drop-shadow-lg">
+              <div class="leading-tight">
+                <h1 class="text-xl sm:text-3xl md:text-4xl font-extrabold font-title tracking-tighter text-glow" data-translate-key="worldChefRecipes">世界廚神料理食譜大全</h1>
+              </div>
+            </div>
+            <div class="absolute right-0 top-1/2 -translate-y-1/2">
+                <button id="logout-button" class="text-xs text-neutral-400 hover:text-white underline">重設 API Key</button>
+            </div>
+        </header>
+
+        <!-- Notification Message -->
+        <div id="notification-message" class="hidden p-4 rounded-lg mb-8 flex justify-between items-center fixed top-4 right-4 z-50 max-w-sm w-full shadow-2xl backdrop-blur-md border border-white/10">
+            <span id="notification-text"></span>
+            <button id="notification-close-button">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+
+        <!-- Main Content Area -->
+        <div id="content-area" class="flex-grow flex flex-col">
+            
+            <!-- View: Landing (API Key Input) -->
+            <div id="landing-view" class="flex-grow flex flex-col items-center justify-center fade-in py-10">
+                <div class="glass-panel p-8 sm:p-12 rounded-3xl max-w-2xl w-full text-center shadow-2xl">
+                    <div class="mb-8 flex justify-center">
+                        <img src="https://i.postimg.cc/fT2sQW09/1.png" alt="TONY STUDIO Logo" class="w-32 md:w-48 object-contain drop-shadow-[0_0_15px_rgba(251,146,60,0.5)]">
+                    </div>
+                    <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold font-title mb-4 text-white tracking-tight">世界廚神料理食譜大全</h1>
+                    <p class="text-neutral-400 mb-8 text-lg">與 TONY 老師一起探索 AI 美食魔法</p>
+                    
+                    <div class="space-y-6 text-left">
+                        <div>
+                            <label for="api-key-input" class="block text-sm font-medium text-orange-400 mb-2 ml-1">請輸入您的 Google Gemini API Key</label>
+                            <input type="password" id="api-key-input" class="w-full bg-neutral-900/80 border border-neutral-700 rounded-xl px-4 py-4 text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition-all placeholder-neutral-600" placeholder="貼上您的 API Key (AIzaSy...)">
+                        </div>
+                        
+                        <button id="save-api-key-button" class="w-full py-4 text-lg font-bold bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-xl hover:from-orange-500 hover:to-amber-500 transition-all transform hover:scale-[1.02] shadow-lg shadow-orange-900/20">
+                            進入廚神世界
+                        </button>
+
+                        <div class="pt-6 border-t border-neutral-800 text-center">
+                            <p class="text-sm text-neutral-500 mb-3">還沒有 API Key 嗎？</p>
+                            <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-sm text-blue-400 hover:text-blue-300 transition-colors border border-blue-900/50 bg-blue-900/20 px-4 py-2 rounded-full">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+                                前往 Google AI Studio 免費獲取
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- View: Selection -->
+            <div id="selection-view" class="hidden">
+                 <!-- Step 1: Upload Chef Photo -->
+                <div class="bg-neutral-900/30 p-6 sm:p-8 rounded-3xl border border-neutral-700/50 backdrop-blur-xl mb-8">
+                    <h2 class="text-xl md:text-2xl font-bold mb-6 font-title main-gradient-text" data-translate-key="step1_upload">1. 上傳您的照片</h2>
+                    <div class="flex flex-col md:flex-row items-center gap-6 md:gap-8">
+                         <div class="w-32 h-32 md:w-48 md:h-48 rounded-full bg-neutral-800 border-2 border-dashed border-neutral-600 flex items-center justify-center text-neutral-500 overflow-hidden flex-shrink-0">
+                            <img id="chef-photo-preview" src="" alt="Chef Photo Preview" class="hidden w-full h-full object-cover">
+                            <svg id="chef-photo-placeholder" xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 md:h-16 md:w-16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+                        </div>
+                        <div class="flex flex-col gap-4 items-center md:items-start flex-1">
+                            <input type="file" id="chef-photo-upload" class="hidden" accept="image/*">
+                            <label for="chef-photo-upload" class="cursor-pointer bg-blue-600 text-white px-5 py-3 rounded-lg font-semibold hover:bg-blue-700 transition-colors text-center w-full sm:w-auto" data-translate-key="selectPhotoButton">選擇照片</label>
+                            <p class="text-xs text-neutral-400 mt-1 text-center md:text-left" data-translate-key="uploadChefPhotoSubtitle">上傳一張清晰的頭像。</p>
+                        </div>
+                    </div>
+                </div>
+                
+                 <!-- Step 2: Select Nationality -->
+                <div class="bg-neutral-900/30 p-6 sm:p-8 rounded-3xl border border-neutral-700/50 backdrop-blur-xl mb-8">
+                     <h2 class="text-xl md:text-2xl font-bold mb-6 font-title main-gradient-text" data-translate-key="step2_nationality">2. 選擇您的料理風格</h2>
+                     <div id="cuisine-container" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 sm:gap-4">
+                        <!-- Cuisines injected by JS -->
+                     </div>
+                </div>
+                
+                 <!-- Step 3: Generate Chef Photo -->
+                <div class="bg-neutral-900/30 p-6 sm:p-8 rounded-3xl border border-neutral-700/50 backdrop-blur-xl mb-8">
+                    <h2 class="text-xl md:text-2xl font-bold mb-6 font-title main-gradient-text" data-translate-key="step3_generate_art">3. 生成您的食神藝術照</h2>
+                    <div class="flex flex-col items-center gap-6">
+                        <button id="generate-chef-photo-button" disabled class="bg-purple-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-purple-700 transition-colors disabled:bg-neutral-600 disabled:cursor-not-allowed w-full sm:w-auto text-base md:text-lg flex items-center justify-center gap-3">
+                            <div id="generate-chef-photo-loader" class="hidden loader" style="width:24px; height:24px; border-width: 3px;"></div>
+                            <span id="generate-chef-photo-text" data-translate-key="generateChefPhotoButton">生成食神藝術照</span>
+                        </button>
+                        
+                        <div id="generated-chef-photo-area" class="hidden w-full max-w-sm flex flex-col items-center gap-4">
+                             <div class="w-56 h-56 md:w-64 md:h-64 rounded-xl bg-neutral-800 border-2 border-neutral-600 flex items-center justify-center text-neutral-500 overflow-hidden shadow-lg">
+                                <img id="generated-chef-photo-preview" src="" alt="Generated Chef Photo" class="w-full h-full object-cover">
+                            </div>
+                            <div class="flex gap-4">
+                                <button id="regenerate-chef-photo-button" class="bg-gray-500 text-white px-5 py-2 rounded-lg font-semibold hover:bg-gray-600 transition-colors text-sm" data-translate-key="regenerateButton">再生成</button>
+                                <button id="download-chef-photo-button" class="bg-green-600 text-white px-5 py-2 rounded-lg font-semibold hover:bg-green-700 transition-colors text-sm" data-translate-key="downloadButton">下載</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                 <!-- Steps 4 & 5 Container -->
+                <div id="steps-4-5-container" class="transition-opacity duration-500 opacity-50 pointer-events-none">
+                     <div class="bg-neutral-900/30 p-6 sm:p-8 rounded-3xl border border-neutral-700/50 backdrop-blur-xl mb-8">
+                         <h2 class="text-xl md:text-2xl font-bold mb-6 font-title main-gradient-text" data-translate-key="step4_occasion">4. 選擇一個用餐場合</h2>
+                         <div id="occasion-container" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 sm:gap-4">
+                            <!-- Occasions injected by JS -->
+                         </div>
+                     </div>
+                     <div class="text-center mt-4">
+                        <h2 class="text-xl md:text-2xl font-bold mb-6 font-title main-gradient-text" data-translate-key="step5_generate_dishes">5. 生成10道專屬美食</h2>
+                        <button id="generate-button" disabled class="px-8 py-4 text-base sm:px-10 sm:py-5 sm:text-xl bg-gradient-to-r from-orange-500 to-amber-500 text-white rounded-full font-bold hover:from-orange-400 hover:to-amber-400 disabled:from-neutral-600 disabled:to-neutral-700 disabled:cursor-not-allowed transition-all duration-300 transform hover:scale-105 flex items-center justify-center gap-3 main-button-glow mx-auto">
+                            <div id="generate-button-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456zM16.898 20.562L16.25 21.75l-.648-1.188a2.25 2.25 0 01-1.47-1.47L12.964 18l1.188-.648a2.25 2.25 0 011.47-1.47L16.25 15l.648 1.188a2.25 2.25 0 011.47 1.47L19.536 18l-1.188.648a2.25 2.25 0 01-1.47 1.47z" /></svg>
+                            </div>
+                            <span id="generate-button-text" data-translate-key="generateDishes_10">生成10道美食</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- View: Dishes -->
+            <div id="dishes-view" class="hidden">
+                <h2 id="dishes-view-title" class="text-2xl sm:text-3xl font-bold text-white text-center font-title text-glow mb-2"></h2>
+                <p id="dishes-loading-text" class="text-center text-neutral-300 mb-8 hidden"></p>
+                <div id="dishes-container" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                    <!-- Dishes injected by JS -->
+                </div>
+            </div>
+            
+            <!-- View: Recipe -->
+            <div id="recipe-view" class="hidden">
+                 <!-- Recipe Details injected by JS -->
+            </div>
+        </div>
+    </div>
+    
+    <!-- Social Post Modal -->
+    <div id="social-post-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50 fade-in">
+        <div class="bg-neutral-800 border border-neutral-700 rounded-2xl shadow-lg w-full max-w-lg p-6">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-bold main-gradient-text" data-translate-key="socialPostTitle">社群推廣貼文</h2>
+                <button id="social-post-close-button" class="text-neutral-400 hover:text-white">&times;</button>
+            </div>
+            <div id="social-post-content-area">
+                <!-- Content injected here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="text-center p-6 text-neutral-400 text-xs border-t border-neutral-800/50 mt-12 relative z-10">
+        <p class="font-semibold mb-2">創作者： TONY YANG 楊文澤 老師</p>
+        <p>溫馨提醒：發揮您的創意，打開世界觀，嚐盡世界各地美食，與AI一起創作"世界廚神料理食譜大全"，歡迎來到TONY老師的AI魔法世界。</p>
+    </footer>
+
+    <!-- Main Application Script -->
+    <script type="module">
+        // --- App State ---
+        let appState = {
+            apiKey: null,
+            currentView: 'landing', // 'landing', 'selection', 'dishes', 'recipe'
+            selectedCuisine: null,
+            selectedOccasion: null,
+            dishes: [], // { name, introduction, image_prompt, image }
+            currentRecipe: null, // { dishName, ..., status, pairing: {name, description} }
+            isLoading: false,
+            chefPhotoURL: null, // uploaded photo
+            chefPhotoBase64: null, // uploaded photo
+            generatedChefPhotoURL: null, // AI generated photo
+            isChefPhotoGenerated: false,
+            socialPost: { text: null, isLoading: false },
+        };
+
+        const DISH_TEXT_MODEL = "gemini-2.5-flash-preview-09-2025";
+        const I2I_IMAGE_MODEL = "gemini-2.5-flash-image-preview";
+        const T2I_IMAGE_MODEL = "imagen-4.0-generate-001";
+        const TTS_MODEL = "gemini-2.5-flash-preview-tts";
+
+        const translations = {
+            'zh-TW': {
+                'worldChefRecipes': '世界廚神料理食譜大全',
+                'uploadChefPhotoSubtitle': '上傳一張清晰的頭像。',
+                'step1_upload': '1. 上傳您的照片',
+                'step2_nationality': '2.選擇您的料理風格',
+                'step3_generate_art': '3. 生成您的食神藝術照',
+                'step4_occasion': '4. 選擇一個用餐場合',
+                'step5_generate_dishes': '5. 生成10道專屬美食',
+                'selectPhotoButton': '選擇照片',
+                'generateChefPhotoButton': '生成食神藝術照',
+                'generateDishes_10': '生成10道美食',
+                'generatingDishes_10': '正在生成10道美食...',
+                'generateRecipeButton': '料理食譜生成',
+                'dishNameLoading': '菜名加載中...',
+                'introLoading': '簡介加載中...',
+                'generatingChefPhoto': '正在生成食神藝術照...',
+                'uploadFirst': '請先上傳一張照片並選擇料理風格。',
+                'generatingImages': '正在生成美食照片...',
+                'backToDishes': "返回美食列表",
+                'backToSelection': "返回主選單",
+                'recipeDetailsTitle': "食譜詳情",
+                'ingredients': "所需食材",
+                'steps': "烹飪方法",
+                'chefQuoteTitle': "廚神語錄",
+                'generatingRecipe': "正在為您生成食譜...",
+                'errorOccurred': "發生錯誤，請再試一次。",
+                'serviceUnavailable': "AI 服務目前正忙碌中，請稍後再試。",
+                'serviceUnavailableDishes': "美食靈感生成服務暫時無法連線，請稍後再試。",
+                'serviceUnavailableShort': "AI服務忙碌中",
+                'imageGenFailed': "圖片生成失敗",
+                'imageAuthFailed': "服務未授權 (401) - 請檢查 Key",
+                'regenerateButton': '再生成',
+                'downloadButton': '下載',
+                'downloadPdfButton': '下載 PDF',
+                'downloadTxtButton': '下載文字檔',
+                'generateSocialPostButton': '生成社群貼文',
+                'socialPostTitle': '社群推廣貼文',
+                'generatingSocialPost': '正在生成貼文...',
+                'copyToClipboard': '複製文字',
+                'copied': '已複製！',
+                'pairingTitle': 'AI 侍酒師推薦 ✨',
+                'playAudio': '聆聽語錄 ✨',
+                'cuisine_chinese': '中式料理', 'cuisine_chinese_en': 'Chinese Cuisine', 'cuisine_chinese_chef': '總鋪師', 'cuisine_chinese_chef_en': 'Chinese Chef',
+                'cuisine_italian': '義式料理', 'cuisine_italian_en': 'Italian Cuisine', 'cuisine_italian_chef': 'Cuoco', 'cuisine_italian_chef_en': 'Italian Chef',
+                'cuisine_japanese': '日式料理', 'cuisine_japanese_en': 'Japanese Cuisine', 'cuisine_japanese_chef': '板前 Itamae', 'cuisine_japanese_chef_en': 'Japanese Chef',
+                'cuisine_french': '法式料理', 'cuisine_french_en': 'French Cuisine', 'cuisine_french_chef': 'Chef de Cuisine', 'cuisine_french_chef_en': 'French Chef',
+                'cuisine_thai': '泰式料理', 'cuisine_thai_en': 'Thai Cuisine', 'cuisine_thai_chef': 'พ่อครัว Pho Khrua', 'cuisine_thai_chef_en': 'Thai Chef',
+                'cuisine_mexican': '墨西哥料理', 'cuisine_mexican_en': 'Mexican Cuisine', 'cuisine_mexican_chef': 'Cocinero', 'cuisine_mexican_chef_en': 'Mexican Chef',
+                'cuisine_indian': '印度料理', 'cuisine_indian_en': 'Indian Cuisine', 'cuisine_indian_chef': 'रसोइया Rasoiya', 'cuisine_indian_chef_en': 'Indian Chef',
+                'cuisine_spanish': '西班牙料理', 'cuisine_spanish_en': 'Spanish Cuisine', 'cuisine_spanish_chef': 'Cocinero', 'cuisine_spanish_chef_en': 'Spanish Chef',
+                'cuisine_korean': '韓式料理', 'cuisine_korean_en': 'Korean Cuisine', 'cuisine_korean_chef': '요리사 Yorisa', 'cuisine_korean_chef_en': 'Korean Chef',
+                'cuisine_greek': '希臘料理', 'cuisine_greek_en': 'Greek Cuisine', 'cuisine_greek_chef': 'Μάγειρας Magiras', 'cuisine_greek_chef_en': 'Greek Chef',
+                'cuisine_vietnamese': '越南料理', 'cuisine_vietnamese_en': 'Vietnamese Cuisine', 'cuisine_vietnamese_chef': 'Đầu bếp', 'cuisine_vietnamese_chef_en': 'Vietnamese Chef',
+                'cuisine_german': '德國料理', 'cuisine_german_en': 'German Cuisine', 'cuisine_german_chef': 'Koch', 'cuisine_german_chef_en': 'German Chef',
+                'cuisine_american': '美式料理', 'cuisine_american_en': 'American Cuisine', 'cuisine_american_chef': 'Cook', 'cuisine_american_chef_en': 'American Chef',
+                'cuisine_british': '英式料理', 'cuisine_british_en': 'British Cuisine', 'cuisine_british_chef': 'Cook', 'cuisine_british_chef_en': 'British Chef',
+                'cuisine_turkish': '土耳其料理', 'cuisine_turkish_en': 'Turkish Cuisine', 'cuisine_turkish_chef': 'Aşçı', 'cuisine_turkish_chef_en': 'Turkish Chef',
+                'cuisine_middle_eastern': '中東料理', 'cuisine_middle_eastern_en': 'Middle Eastern Cuisine', 'cuisine_middle_eastern_chef': 'طباخ Tabbaakh', 'cuisine_middle_eastern_chef_en': 'Middle Eastern Chef',
+                'cuisine_brazilian': '巴西料理', 'cuisine_brazilian_en': 'Brazilian Cuisine', 'cuisine_brazilian_chef': 'Cozinheiro', 'cuisine_brazilian_chef_en': 'Brazilian Chef',
+                'cuisine_african': '非洲料理', 'cuisine_african_en': 'African Cuisine', 'cuisine_african_chef': 'Mpishi', 'cuisine_african_chef_en': 'African Chef',
+                'occasion_quick_dinner': '輕鬆晚餐（日常）',
+                'occasion_friends_gathering': '朋友聚會（社交）',
+                'occasion_romantic_date': '情侶約會（浪漫）',
+                'occasion_healthy_meal': '養生餐（健康）',
+                'occasion_holiday_feast': '節日大餐（節慶）',
+                'occasion_family_dinner': '家庭晚餐（家人）',
+                'occasion_weekend_brunch': '週末早午餐（休閒）',
+                'occasion_special_celebration': '紀念日慶祝（儀式感）',
+                'occasion_picnic': '野餐（戶外）',
+                'occasion_comfort_food': '療癒美食（心情）',
+                'occasion_vegetarian': '素食饗宴（飲食習慣）',
+                'occasion_baking_day': '甜點時光（悠閒）',
+            }
+        };
+        
+        const cuisines = [
+            { key: 'chinese', emoji: '🥟', dishImage: 'https://images.pexels.com/photos/2347311/pexels-photo-2347311.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' }, 
+            { key: 'italian', emoji: '🍝', dishImage: 'https://images.pexels.com/photos/1279330/pexels-photo-1279330.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' }, 
+            { key: 'japanese', emoji: '🍣', dishImage: 'https://images.pexels.com/photos/1189035/pexels-photo-1189035.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' }, 
+            { key: 'french', emoji: '🥐', dishImage: 'https://images.pexels.com/photos/262959/pexels-photo-262959.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' }, 
+            { key: 'thai', emoji: '🍛', dishImage: 'https://images.pexels.com/photos/5639433/pexels-photo-5639433.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' }, 
+            { key: 'mexican', emoji: '🌮', dishImage: 'https://images.pexels.com/photos/461198/pexels-photo-461198.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' }, 
+            { key: 'indian', emoji: '🥘', dishImage: 'https://images.pexels.com/photos/958545/pexels-photo-958545.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' }, 
+            { key: 'spanish', emoji: '💃', dishImage: 'https://images.pexels.com/photos/593033/pexels-photo-593033.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' }, 
+            { key: 'korean', emoji: '🍜', dishImage: 'https://images.pexels.com/photos/6210459/pexels-photo-6210459.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' }, 
+            { key: 'greek', emoji: '🥗', dishImage: 'https://images.pexels.com/photos/10399121/pexels-photo-10399121.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' }, 
+            { key: 'vietnamese', emoji: '🍜', dishImage: 'https://images.pexels.com/photos/106346/pexels-photo-106346.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' }, 
+            { key: 'german', emoji: '🥨', dishImage: 'https://images.pexels.com/photos/1482803/pexels-photo-1482803.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' },
+            { key: 'american', emoji: '🍔', dishImage: 'https://images.pexels.com/photos/1639557/pexels-photo-1639557.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' },
+            { key: 'british', emoji: '🇬🇧', dishImage: 'https://images.pexels.com/photos/1095550/pexels-photo-1095550.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' },
+            { key: 'turkish', emoji: '🥙', dishImage: 'https://images.pexels.com/photos/239581/pexels-photo-239581.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' },
+            { key: 'middle_eastern', emoji: '🧆', dishImage: 'https://images.pexels.com/photos/5644265/pexels-photo-5644265.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' },
+            { key: 'brazilian', emoji: '🍖', dishImage: 'https://images.pexels.com/photos/674574/pexels-photo-674574.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' },
+            { key: 'african', emoji: '🥘', dishImage: 'https://images.pexels.com/photos/6420557/pexels-photo-6420557.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' }
+        ];
+
+        const occasions = [
+            { key: 'quick_dinner', emoji: '🏃' }, { key: 'friends_gathering', emoji: '🎉' }, { key: 'romantic_date', emoji: '❤️' }, 
+            { key: 'healthy_meal', emoji: '🥗' }, { key: 'holiday_feast', emoji: '🎄' }, { key: 'family_dinner', emoji: '👨‍👩‍👧‍👦' }, 
+            { key: 'weekend_brunch', emoji: '🥞' }, { key: 'special_celebration', 'emoji': '🥂' }, { key: 'picnic', emoji: '🧺' }, 
+            { key: 'comfort_food', emoji: '🍲' }, { key: 'vegetarian', emoji: '🥦' }, { key: 'baking_day', emoji: '🎂' }
+        ];
+
+        const prompts = {
+            generateDishes: (cuisine, occasion, language) => `Please generate a list of 10 creative dish ideas. The cuisine is ${cuisine} and the occasion is ${occasion}. The response must be a valid JSON array of objects, with no other text before or after the array. Each object should contain three keys: "name" (in ${language}), "introduction" (a brief description in ${language}), and "image_prompt" (a detailed English description for image generation).`,
+            generateRecipe: (dishName, language) => `Generate a detailed recipe for "${dishName}". The response must be a valid JSON object with two keys: "ingredients" and "steps". "ingredients" should be an array of objects, each with "name", "quantity", and "form" keys (all in ${language}). "steps" should be an array of strings (in ${language}), with each string being a single step in the cooking process.`,
+            generateChefArt: (cuisineName) => `A professional, ultra-realistic portrait of this person as a world-class '${cuisineName}' chef. Studio lighting, sharp focus, high detail.`,
+            generateChefQuote: (dishName, cuisineName, language) => `As a world-class '${cuisineName}' master chef who just created "${dishName}", write one short, inspiring, or witty quote in ${language} about cooking, creativity, or this specific dish. The response must be a valid JSON object with a single key: "quote".`,
+            generateSocialPost: (dishName, introduction, cuisine, language) => `Generate a short, engaging social media post (e.g., for Instagram or Facebook) in ${language} to promote a new dish. Include the dish name: "${dishName}". Use this description: "${introduction}". The cuisine is ${cuisine}. Include 3-5 relevant hashtags. The response must be a valid JSON object with a single key "post_text".`,
+            generatePairing: (dishName, cuisine, language) => `Suggest one perfect beverage pairing (wine, cocktail, tea, etc.) for the dish "${dishName}" (${cuisine}). Provide the beverage name and a one-sentence reason why it pairs well in ${language}. Return a valid JSON object with keys: "name" and "description".`
+        };
+
+        const dom = {
+            mainHeader: document.getElementById('main-header'),
+            landingView: document.getElementById('landing-view'),
+            apiKeyInput: document.getElementById('api-key-input'),
+            saveKeyButton: document.getElementById('save-api-key-button'),
+            logoutButton: document.getElementById('logout-button'),
+            selectionView: document.getElementById('selection-view'),
+            dishesView: document.getElementById('dishes-view'),
+            recipeView: document.getElementById('recipe-view'),
+            cuisineContainer: document.getElementById('cuisine-container'),
+            occasionContainer: document.getElementById('occasion-container'),
+            dishesContainer: document.getElementById('dishes-container'),
+            dishesLoadingText: document.getElementById('dishes-loading-text'),
+            generateButton: document.getElementById('generate-button'),
+            generateButtonText: document.getElementById('generate-button-text'),
+            backButton: document.getElementById('back-button'),
+            backButtonText: document.getElementById('back-button-text'),
+            notification: { container: document.getElementById('notification-message'), text: document.getElementById('notification-text'), close: document.getElementById('notification-close-button') },
+            chef: {
+                uploadInput: document.getElementById('chef-photo-upload'),
+                preview: document.getElementById('chef-photo-preview'),
+                placeholder: document.getElementById('chef-photo-placeholder'),
+                generateButton: document.getElementById('generate-chef-photo-button'),
+                generateButtonText: document.getElementById('generate-chef-photo-text'),
+                loader: document.getElementById('generate-chef-photo-loader'),
+                generatedArea: document.getElementById('generated-chef-photo-area'),
+                generatedPreview: document.getElementById('generated-chef-photo-preview'),
+                regenerateButton: document.getElementById('regenerate-chef-photo-button'),
+                downloadButton: document.getElementById('download-chef-photo-button')
+            },
+            steps45Container: document.getElementById('steps-4-5-container'),
+            socialPost: {
+                modal: document.getElementById('social-post-modal'),
+                closeButton: document.getElementById('social-post-close-button'),
+                contentArea: document.getElementById('social-post-content-area'),
+            }
+        };
+
+        // --- Utils: Audio Conversion ---
+        function base64ToArrayBuffer(base64) {
+            const binaryString = window.atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        function pcmToWav(value, sampleRate = 24000) {
+            const recordData = value;
+            const wavHeaders = {
+                'ChunkID': 'RIFF',
+                'ChunkSize': 36 + recordData.byteLength,
+                'Format': 'WAVE',
+                'Subchunk1ID': 'fmt ',
+                'Subchunk1Size': 16,
+                'AudioFormat': 1, // PCM
+                'NumChannels': 1, // Mono
+                'SampleRate': sampleRate,
+                'ByteRate': sampleRate * 2, // 16-bit mono
+                'BlockAlign': 2,
+                'BitsPerSample': 16,
+                'Subchunk2ID': 'data',
+                'Subchunk2Size': recordData.byteLength
+            };
+
+            const headerBuffer = new ArrayBuffer(44);
+            const view = new DataView(headerBuffer);
+
+            const writeString = (view, offset, string) => {
+                for (let i = 0; i < string.length; i++) {
+                    view.setUint8(offset + i, string.charCodeAt(i));
+                }
+            };
+
+            writeString(view, 0, wavHeaders.ChunkID);
+            view.setUint32(4, wavHeaders.ChunkSize, true);
+            writeString(view, 8, wavHeaders.Format);
+            writeString(view, 12, wavHeaders.Subchunk1ID);
+            view.setUint32(16, wavHeaders.Subchunk1Size, true);
+            view.setUint16(20, wavHeaders.AudioFormat, true);
+            view.setUint16(22, wavHeaders.NumChannels, true);
+            view.setUint32(24, wavHeaders.SampleRate, true);
+            view.setUint32(28, wavHeaders.ByteRate, true);
+            view.setUint16(32, wavHeaders.BlockAlign, true);
+            view.setUint16(34, wavHeaders.BitsPerSample, true);
+            writeString(view, 36, wavHeaders.Subchunk2ID);
+            view.setUint32(40, wavHeaders.Subchunk2Size, true);
+
+            const wavBuffer = new Uint8Array(headerBuffer.byteLength + recordData.byteLength);
+            wavBuffer.set(new Uint8Array(headerBuffer), 0);
+            wavBuffer.set(new Uint8Array(recordData), headerBuffer.byteLength);
+
+            return wavBuffer.buffer;
+        }
+
+        // --- API Communication ---
+        async function callGeminiAPI(model, payload, retries = 3) {
+            const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${appState.apiKey}`;
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(API_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) {
+                        const errorBody = await response.text();
+                        console.error(`API Error: ${response.status} ${response.statusText}`, errorBody);
+                        const error = new Error(`HTTP error! status: ${response.status}`);
+                        error.status = response.status;
+                        throw error;
+                    }
+                    return await response.json();
+                } catch (error) {
+                    console.error(`Attempt ${i + 1} failed:`, error);
+                    if (i === retries - 1) { // If it's the last attempt, rethrow the error
+                        throw error;
+                    }
+                    // Implement exponential backoff with jitter
+                    const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                    console.log(`Service unavailable, retrying in ${Math.round(delay/1000)} seconds...`);
+                    await new Promise(res => setTimeout(res, delay));
+                }
+            }
+        }
+
+        async function callGeminiTTS(text, voiceName = 'Kore') {
+             const payload = {
+                contents: [{ parts: [{ text: text }] }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: {
+                        voiceConfig: {
+                            prebuiltVoiceConfig: { voiceName: voiceName }
+                        }
+                    }
+                }
+            };
+            return await callGeminiAPI(TTS_MODEL, payload);
+        }
+
+        async function callImagenApi(prompt, retries = 3) {
+            const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${T2I_IMAGE_MODEL}:predict?key=${appState.apiKey}`;
+            const payload = {
+                instances: [{ prompt: prompt }],
+                parameters: { sampleCount: 1 }
+            };
+
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(API_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) {
+                        const errorBody = await response.text();
+                        console.error(`Imagen API Error: ${response.status} ${response.statusText}`, errorBody);
+                        const error = new Error(`HTTP error! status: ${response.status}`);
+                        error.status = response.status;
+                        throw error;
+                    }
+                    return await response.json();
+                } catch (error) {
+                    console.error(`Imagen API Attempt ${i + 1} failed:`, error);
+                     if (i === retries - 1) { // If it's the last attempt, rethrow the error
+                        throw error;
+                    }
+                    // Implement exponential backoff with jitter
+                    const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                    console.log(`Service unavailable, retrying in ${Math.round(delay/1000)} seconds...`);
+                    await new Promise(res => setTimeout(res, delay));
+                }
+            }
+        }
+        
+        function parseJsonFromText(text) {
+            try {
+                const match = text.match(/```json\s*([\s\S]*?)\s*```/);
+                const jsonString = match ? match[1].trim() : text.trim();
+                return JSON.parse(jsonString);
+            } catch (error) {
+                console.error("Failed to parse JSON:", error, "Raw text:", text);
+                return null;
+            }
+        }
+
+
+        // --- Render Functions ---
+        function renderApp() {
+            // Determine visibility based on views
+            const isLanding = appState.currentView === 'landing';
+            const isSelection = appState.currentView === 'selection';
+            const isDishes = appState.currentView === 'dishes';
+            const isRecipe = appState.currentView === 'recipe';
+
+            // Show/Hide Top Level Containers
+            dom.landingView.classList.toggle('hidden', !isLanding);
+            dom.mainHeader.classList.toggle('hidden', isLanding); // Hide header on landing
+            
+            // Sub-views visibility
+            dom.selectionView.classList.toggle('hidden', !isSelection);
+            dom.dishesView.classList.toggle('hidden', !isDishes);
+            dom.recipeView.classList.toggle('hidden', !isRecipe);
+            
+            // Back Button Visibility
+            dom.backButton.classList.toggle('hidden', isSelection || isLanding);
+
+            const t = translations['zh-TW'];
+            if (isRecipe) {
+                dom.backButtonText.textContent = t.backToDishes;
+            } else if (isDishes) {
+                dom.backButtonText.textContent = t.backToSelection;
+            }
+            
+            // Render specific view content
+            if (isSelection) renderSelectionView();
+            else if (isDishes) renderDishesView();
+            else if (isRecipe) renderRecipeView();
+            
+            updateControlStates();
+            updateTranslations();
+        }
+
+        function renderSelectionView() {
+            const t = translations['zh-TW'];
+            dom.cuisineContainer.innerHTML = cuisines.map(c => `
+                <div data-key="${c.key}" data-type="cuisine" class="selection-card cursor-pointer p-3 rounded-xl border-2 transition-all duration-300 text-center shadow-lg group relative overflow-hidden flex flex-col justify-center min-h-[140px] ${appState.selectedCuisine?.key === c.key ? 'border-orange-400 bg-orange-500/20' : 'border-neutral-700/60 bg-neutral-900/50 hover:border-orange-600/70'}">
+                    <img src="${c.dishImage}" class="absolute inset-0 w-full h-full object-cover opacity-0 group-hover:opacity-20 transition-opacity duration-300" loading="lazy">
+                    <div class="relative z-10 transition-opacity duration-300 group-hover:opacity-90 flex flex-col items-center">
+                        <div class="text-3xl sm:text-4xl mb-2 transition-transform duration-300 group-hover:scale-110">${c.emoji}</div>
+                        <div class="font-bold text-sm sm:text-base leading-tight">${t['cuisine_' + c.key]}</div>
+                        <div class="text-xs text-neutral-400 mb-2">${t['cuisine_' + c.key + '_en']}</div>
+                        <div class="text-xs sm:text-sm font-semibold text-orange-300">${t['cuisine_' + c.key + '_chef']}</div>
+                        <div class="text-[10px] text-neutral-500">${t['cuisine_' + c.key + '_chef_en']}</div>
+                    </div>
+                </div>
+            `).join('');
+
+            dom.occasionContainer.innerHTML = occasions.map(o => `
+                 <div data-key="${o.key}" data-type="occasion" class="selection-card cursor-pointer p-3 rounded-xl border-2 transition-all duration-300 text-center shadow-lg group flex flex-col justify-center min-h-[90px] ${appState.selectedOccasion?.key === o.key ? 'border-orange-400 bg-orange-500/10' : 'border-neutral-700/60 bg-neutral-900/50 hover:border-orange-600/70'}">
+                    <div class="text-3xl sm:text-4xl group-hover:scale-110 transition-transform">${o.emoji}</div>
+                    <h3 class="mt-2 font-semibold text-xs sm:text-sm leading-tight">${t['occasion_' + o.key]}</h3>
+                </div>
+            `).join('');
+            
+            document.querySelectorAll('.selection-card').forEach(card => card.addEventListener('click', handleSelection));
+        }
+
+        function renderDishesView() {
+            const t = translations['zh-TW'];
+            if (appState.selectedCuisine && appState.selectedOccasion) {
+                const cuisineName = t['cuisine_' + appState.selectedCuisine.key];
+                const occasionName = t['occasion_' + appState.selectedOccasion.key];
+                const dynamicTitle = `${cuisineName} x ${occasionName}的創意美食`;
+                const titleElement = document.getElementById('dishes-view-title');
+                if (titleElement) {
+                    titleElement.textContent = dynamicTitle;
+                }
+            }
+
+            dom.dishesContainer.innerHTML = appState.dishes.map((dish, index) => `
+                <div class="dish-item bg-neutral-900/30 rounded-2xl border border-neutral-700/50 backdrop-blur-xl overflow-hidden transform transition-all duration-300 hover:scale-105 hover:shadow-2xl hover:shadow-orange-500/10 flex flex-col fade-in" style="animation-delay: ${index * 0.05}s;">
+                    <div id="dish-image-container-${index}" class="w-full aspect-square bg-neutral-800 flex items-center justify-center relative">
+                        ${dish.image ? `<img src="${dish.image}" class="w-full h-full object-cover fade-in-image">` : `<div class="loader"></div>`}
+                    </div>
+                    <div class="p-3 sm:p-4 flex flex-col flex-grow">
+                        <h3 class="font-bold text-sm sm:text-lg text-orange-300 flex-grow min-h-[42px] sm:min-h-[56px]">${dish.name || '...'}</h3>
+                        <p class="text-xs sm:text-sm text-neutral-300 mt-2 h-16 sm:h-20 overflow-hidden">${dish.introduction || '...'}</p>
+                        <button class="generate-recipe-button mt-4 w-full bg-orange-600 text-white px-3 py-2 rounded-lg font-semibold hover:bg-orange-700 transition-colors disabled:bg-neutral-600 text-sm" data-dish-index="${index}" ${!dish.name ? 'disabled' : ''}>
+                           ${t.generateRecipeButton}
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+            
+            document.querySelectorAll('.generate-recipe-button').forEach(btn => btn.addEventListener('click', (e) => handleGenerateRecipe(e.currentTarget.dataset.dishIndex)));
+        }
+        
+        function renderRecipeView() {
+            const recipe = appState.currentRecipe;
+            const t = translations['zh-TW'];
+            
+            if (!recipe) {
+                dom.recipeView.innerHTML = ''; return;
+            }
+
+            let content = '';
+            if (recipe.status === 'loading') {
+                content = `<div class="text-center p-10"><div class="loader mx-auto"></div><p class="mt-4">${t.generatingRecipe}</p></div>`;
+            } else if (recipe.status === 'error') {
+                const message = recipe.errorMessage || t.errorOccurred;
+                content = `<div class="text-center p-10"><p class="text-red-400">${message}</p></div>`;
+            } else {
+                 content = `
+                    <div id="recipe-content-to-capture" class="bg-neutral-900/30 p-4 sm:p-8 rounded-3xl border border-neutral-700/50 backdrop-blur-xl max-w-4xl mx-auto">
+                        <!-- 1. Dish Name -->
+                        <h2 class="text-3xl sm:text-4xl font-bold text-white text-center font-title text-glow mb-6">${recipe.dishName}</h2>
+                        
+                        <!-- 2. Dish Photo -->
+                        <div class="w-full aspect-video rounded-2xl overflow-hidden mb-8 shadow-lg">
+                            <img src="${recipe.dishImage}" alt="${recipe.dishName}" class="w-full h-full object-cover">
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-5 gap-8">
+                            <!-- 3. Ingredients (Left side on large screens) -->
+                            <div class="lg:col-span-2 space-y-8">
+                                <div>
+                                    <h3 class="text-2xl font-bold mb-4 font-title main-gradient-text">${t.ingredients}</h3>
+                                    <ul class="space-y-2 bg-black/20 p-4 rounded-lg">
+                                        ${(recipe.ingredients || []).map(ing => `
+                                            <li class="flex justify-between border-b border-neutral-700 py-2 text-sm sm:text-base">
+                                                <span>${ing.name} ${ing.form || ''}</span>
+                                                <span class="text-neutral-400 flex-shrink-0 ml-4">${ing.quantity}</span>
+                                            </li>
+                                        `).join('')}
+                                    </ul>
+                                </div>
+                                <!-- AI Sommelier -->
+                                <div class="bg-gradient-to-br from-purple-900/30 to-blue-900/30 p-4 rounded-xl border border-purple-500/30">
+                                    <h3 class="text-xl font-bold mb-2 font-title text-purple-300 flex items-center gap-2">
+                                        <span>🍷</span> ${t.pairingTitle}
+                                    </h3>
+                                    ${recipe.pairing ? `
+                                        <p class="font-bold text-purple-100">${recipe.pairing.name}</p>
+                                        <p class="text-sm text-purple-200/80 mt-1">${recipe.pairing.description}</p>
+                                    ` : `<div class="loader" style="width:20px;height:20px;border-width:2px;"></div>`}
+                                </div>
+                            </div>
+
+                            <!-- 4. Steps (Right side on large screens) -->
+                            <div class="lg:col-span-3">
+                                <h3 class="text-2xl font-bold mb-4 font-title main-gradient-text">${t.steps}</h3>
+                                <ol class="space-y-4">
+                                     ${(recipe.steps || []).map((step, i) => `
+                                        <li class="flex gap-4 items-start">
+                                            <div class="flex-shrink-0 w-8 h-8 bg-orange-500/20 text-orange-300 rounded-full font-bold flex items-center justify-center">${i + 1}</div>
+                                            <p class="text-neutral-200 mt-1 text-sm sm:text-base">${step}</p>
+                                        </li>
+                                    `).join('')}
+                                </ol>
+                            </div>
+                        </div>
+
+                        <!-- Divider -->
+                        <hr class="border-neutral-700 my-8">
+
+                        <!-- 5 & 6. Chef Photo & Quote -->
+                        <div>
+                            <h3 class="text-2xl font-bold mb-6 text-center font-title main-gradient-text">${t.chefQuoteTitle}</h3>
+                            <div class="flex flex-col sm:flex-row items-center gap-6 bg-black/20 p-6 rounded-2xl relative overflow-hidden">
+                                <img src="${appState.generatedChefPhotoURL}" alt="Chef" class="w-24 h-24 sm:w-32 sm:h-32 rounded-full object-cover border-4 border-neutral-600 shadow-lg flex-shrink-0 z-10">
+                                <div class="flex-1 z-10">
+                                    <p class="text-lg sm:text-xl text-orange-200/90 italic text-center sm:text-left mb-4">“${recipe.chefQuote || '...'}”</p>
+                                    <button id="speak-quote-button" class="flex items-center gap-2 text-sm bg-orange-500/20 hover:bg-orange-500/40 text-orange-300 px-3 py-1.5 rounded-full transition-colors mx-auto sm:mx-0">
+                                        <div id="sound-wave" class="sound-wave hidden">
+                                            <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+                                        </div>
+                                        <svg id="play-icon" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" /></svg>
+                                        <span>${t.playAudio}</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="max-w-4xl mx-auto mt-8 flex flex-wrap justify-center gap-4">
+                        <button id="download-pdf-button" class="action-button bg-green-600 hover:bg-green-700">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                            ${t.downloadPdfButton}
+                        </button>
+                        <button id="download-txt-button" class="action-button bg-blue-600 hover:bg-blue-700">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                            ${t.downloadTxtButton}
+                        </button>
+                        <button id="generate-social-post-button" class="action-button bg-purple-600 hover:bg-purple-700">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                            ${t.generateSocialPostButton}
+                        </button>
+                    </div>
+                `;
+            }
+            dom.recipeView.innerHTML = content;
+            // Add styles for new buttons
+            const style = document.createElement('style');
+            style.innerHTML = `
+                .action-button {
+                    display: inline-flex;
+                    align-items: center;
+                    padding: 10px 20px;
+                    border-radius: 8px;
+                    font-weight: 600;
+                    color: white;
+                    transition: background-color 0.2s;
+                }
+            `;
+            document.head.appendChild(style);
+            // Re-attach event listeners for new buttons
+            if (recipe.status === 'loaded') {
+                document.getElementById('download-pdf-button')?.addEventListener('click', handleDownloadPdf);
+                document.getElementById('download-txt-button')?.addEventListener('click', handleDownloadTxt);
+                document.getElementById('generate-social-post-button')?.addEventListener('click', handleGenerateSocialPost);
+                document.getElementById('speak-quote-button')?.addEventListener('click', handleSpeakQuote);
+            }
+        }
+        
+        function renderGeneratedChefPhoto() {
+            if (appState.generatedChefPhotoURL) {
+                dom.chef.generatedPreview.src = appState.generatedChefPhotoURL;
+                dom.chef.generatedArea.classList.remove('hidden');
+            } else {
+                dom.chef.generatedArea.classList.add('hidden');
+            }
+        }
+
+        // --- Event Handlers ---
+        
+        function handleSaveKey() {
+            const inputKey = dom.apiKeyInput.value.trim();
+            if (inputKey) {
+                appState.apiKey = inputKey;
+                localStorage.setItem('gemini_api_key', inputKey);
+                appState.currentView = 'selection';
+                renderApp();
+            } else {
+                showNotification('請輸入有效的 API Key', true);
+            }
+        }
+
+        function handleLogout() {
+            if (confirm('確定要重設 API Key 並回到首頁嗎？')) {
+                localStorage.removeItem('gemini_api_key');
+                appState.apiKey = null;
+                appState.currentView = 'landing';
+                dom.apiKeyInput.value = '';
+                renderApp();
+            }
+        }
+
+        function handlePhotoUpload(e) {
+            const file = e.target.files[0];
+            if (!file || !file.type.startsWith('image/')) return;
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                appState.chefPhotoURL = event.target.result;
+                appState.chefPhotoBase64 = event.target.result.split(',')[1];
+                dom.chef.preview.src = appState.chefPhotoURL;
+                dom.chef.preview.classList.remove('hidden');
+                dom.chef.placeholder.classList.add('hidden');
+                updateControlStates();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function handleGenerateChefPhoto() {
+            if (!appState.chefPhotoBase64 || !appState.selectedCuisine) {
+                showNotification(translations['zh-TW'].uploadFirst, true);
+                return;
+            }
+            dom.chef.loader.classList.remove('hidden');
+            dom.chef.generateButton.disabled = true;
+            dom.chef.generateButtonText.textContent = translations['zh-TW'].generatingChefPhoto;
+
+            try {
+                const cuisineName = translations['zh-TW']['cuisine_' + appState.selectedCuisine.key];
+                const payload = {
+                    contents: [{
+                        parts: [
+                            { text: prompts.generateChefArt(cuisineName) },
+                            { inlineData: { mimeType: "image/jpeg", data: appState.chefPhotoBase64 } }
+                        ]
+                    }],
+                    generationConfig: { responseModalities: ['IMAGE'] },
+                };
+                const result = await callGeminiAPI(I2I_IMAGE_MODEL, payload);
+                const base64Data = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
+                if (!base64Data) throw new Error("No image data in API response");
+                
+                const imageUrl = `data:image/png;base64,${base64Data}`;
+                appState.generatedChefPhotoURL = imageUrl;
+                appState.isChefPhotoGenerated = true;
+                renderGeneratedChefPhoto();
+
+            } catch(error) {
+                console.error("Chef Photo Generation Error:", error);
+                const t = translations['zh-TW'];
+                const message = error.status === 503 ? t.serviceUnavailable : t.errorOccurred;
+                showNotification(message, true);
+            } finally {
+                dom.chef.loader.classList.add('hidden');
+                dom.chef.generateButton.disabled = false;
+                dom.chef.generateButtonText.textContent = translations['zh-TW'].generateChefPhotoButton;
+                updateControlStates();
+            }
+        }
+
+        function handleDownloadChefPhoto() {
+            if (!appState.generatedChefPhotoURL) return;
+            const link = document.createElement('a');
+            link.href = appState.generatedChefPhotoURL;
+            link.download = `食神藝術照.png`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+        
+        async function handleGenerateDishes() {
+            appState.isLoading = true;
+            updateControlStates();
+            
+            appState.currentView = 'dishes';
+            appState.dishes = Array(10).fill({}).map(() => ({ name: '', introduction: '', image: null, image_prompt: ''}));
+            renderApp();
+            dom.dishesLoadingText.textContent = translations['zh-TW'].generatingDishes_10;
+            dom.dishesLoadingText.classList.remove('hidden');
+
+            try {
+                const cuisine = translations['zh-TW']['cuisine_' + appState.selectedCuisine.key];
+                const occasion = translations['zh-TW']['occasion_' + appState.selectedOccasion.key];
+                const textPrompt = prompts.generateDishes(cuisine, occasion, '繁體中文');
+                
+                const textResult = await callGeminiAPI(DISH_TEXT_MODEL, { contents: [{ parts: [{ text: textPrompt }] }] });
+                const dishDataText = textResult.candidates[0].content.parts[0].text;
+                const parsedDishes = parseJsonFromText(dishDataText);
+
+                if (!parsedDishes || parsedDishes.length === 0) throw new Error("Failed to parse dish data.");
+
+                appState.dishes = parsedDishes.slice(0, 10).map(d => ({ ...d, image: null }));
+                renderDishesView(); 
+                
+                dom.dishesLoadingText.textContent = translations['zh-TW'].generatingImages;
+
+                for (let i = 0; i < appState.dishes.length; i++) {
+                    try {
+                        const dish = appState.dishes[i];
+                        const imageResult = await callImagenApi(dish.image_prompt);
+                        const base64Data = imageResult?.predictions?.[0]?.bytesBase64Encoded;
+
+                        if (base64Data) {
+                            appState.dishes[i].image = `data:image/png;base64,${base64Data}`;
+                            const container = document.getElementById(`dish-image-container-${i}`);
+                            if (container) {
+                                container.innerHTML = `<img src="${appState.dishes[i].image}" class="w-full h-full object-cover fade-in-image">`;
+                            }
+                        } else {
+                           console.error(`No image data in API response for dish ${i}`, imageResult);
+                        }
+                    } catch (imgError) {
+                        console.error(`Failed to generate image for dish ${i}:`, imgError);
+                        const container = document.getElementById(`dish-image-container-${i}`);
+                        if (container) {
+                             const t = translations['zh-TW'];
+                             // Handle 401 specifically
+                             const message = imgError.status === 503 ? t.serviceUnavailableShort : 
+                                            (imgError.status === 401 ? t.imageAuthFailed : t.imageGenFailed);
+                             container.innerHTML = `<p class="text-xs text-red-400 p-2 text-center">${message}</p>`;
+                        }
+                    }
+                }
+
+            } catch (error) {
+                console.error("Dish Generation Error:", error);
+                const t = translations['zh-TW'];
+                const message = error.status === 503 ? t.serviceUnavailableDishes : t.errorOccurred;
+                showNotification(message, true);
+                appState.currentView = 'selection';
+            } finally {
+                appState.isLoading = false;
+                updateControlStates();
+                dom.dishesLoadingText.classList.add('hidden');
+                renderApp();
+            }
+        }
+        
+        async function handleGenerateRecipe(dishIndex) {
+            const dish = appState.dishes[dishIndex];
+            appState.currentRecipe = { 
+                dishName: dish.name, 
+                dishImage: dish.image, 
+                introduction: dish.introduction,
+                status: 'loading',
+                pairing: null
+            };
+            appState.currentView = 'recipe';
+            renderApp();
+
+            try {
+                const cuisineName = translations['zh-TW']['cuisine_' + appState.selectedCuisine.key];
+                const language = '繁體中文';
+                
+                const recipePrompt = prompts.generateRecipe(dish.name, language);
+                const quotePrompt = prompts.generateChefQuote(dish.name, cuisineName, language);
+                const pairingPrompt = prompts.generatePairing(dish.name, cuisineName, language);
+                
+                // Fetch basic recipe first to show something quickly
+                const [recipeResult, quoteResult] = await Promise.all([
+                    callGeminiAPI(DISH_TEXT_MODEL, { contents: [{ parts: [{ text: recipePrompt }] }] }),
+                    callGeminiAPI(DISH_TEXT_MODEL, { contents: [{ parts: [{ text: quotePrompt }] }] })
+                ]);
+
+                const recipeText = recipeResult.candidates[0].content.parts[0].text;
+                const recipeData = parseJsonFromText(recipeText);
+                if (!recipeData) throw new Error("Failed to parse recipe data.");
+                
+                const quoteText = quoteResult.candidates[0].content.parts[0].text;
+                const quoteData = parseJsonFromText(quoteText);
+                
+                appState.currentRecipe = { 
+                    ...appState.currentRecipe, 
+                    ...recipeData, 
+                    chefQuote: quoteData?.quote || "美味，是值得等待的藝術。",
+                    status: 'loaded' 
+                };
+                renderApp();
+
+                // Fetch pairing asynchronously
+                const pairingResult = await callGeminiAPI(DISH_TEXT_MODEL, { contents: [{ parts: [{ text: pairingPrompt }] }] });
+                const pairingText = pairingResult.candidates[0].content.parts[0].text;
+                const pairingData = parseJsonFromText(pairingText);
+                
+                appState.currentRecipe.pairing = pairingData;
+                renderApp(); // Re-render to show pairing
+
+            } catch(error) {
+                console.error("Recipe Generation Error:", error);
+                appState.currentRecipe.status = 'error';
+                const t = translations['zh-TW'];
+                appState.currentRecipe.errorMessage = error.status === 503 ? t.serviceUnavailable : t.errorOccurred;
+                renderApp();
+            }
+        }
+        
+        async function handleSpeakQuote() {
+            const button = document.getElementById('speak-quote-button');
+            const soundWave = document.getElementById('sound-wave');
+            const playIcon = document.getElementById('play-icon');
+            
+            if (button.classList.contains('playing')) return;
+
+            try {
+                button.classList.add('playing');
+                soundWave.classList.remove('hidden');
+                soundWave.classList.add('playing');
+                playIcon.classList.add('hidden');
+
+                const text = appState.currentRecipe.chefQuote;
+                if (!text) throw new Error("No text to speak");
+
+                // Detect language somewhat naively or just default to a multi-lingual capable voice
+                // Kore is good for English/General, but let's stick to Kore or maybe try 'Zephyr'. 
+                // The API supports multiple languages automatically.
+                const result = await callGeminiTTS(text, 'Kore'); 
+                
+                const base64Audio = result.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+
+                if (base64Audio) {
+                    const arrayBuffer = base64ToArrayBuffer(base64Audio);
+                    
+                    // The API returns raw PCM 24kHz mono (usually) based on docs, let's assume 24000
+                    const wavBuffer = pcmToWav(arrayBuffer, 24000); 
+                    const blob = new Blob([wavBuffer], { type: 'audio/wav' });
+                    const audioUrl = URL.createObjectURL(blob);
+                    const audio = new Audio(audioUrl);
+                    
+                    audio.onended = () => {
+                        button.classList.remove('playing');
+                        soundWave.classList.add('hidden');
+                        soundWave.classList.remove('playing');
+                        playIcon.classList.remove('hidden');
+                    };
+                    
+                    await audio.play();
+                } else {
+                    throw new Error("No audio data received");
+                }
+
+            } catch (error) {
+                console.error("TTS Error:", error);
+                button.classList.remove('playing');
+                soundWave.classList.add('hidden');
+                playIcon.classList.remove('hidden');
+                showNotification("語音播放失敗", true);
+            }
+        }
+
+        function handleSelection(e) {
+            const card = e.currentTarget;
+            const { key, type } = card.dataset;
+
+            if (type === 'cuisine') {
+                appState.selectedCuisine = cuisines.find(c => c.key === key);
+            } else if (type === 'occasion') {
+                appState.selectedOccasion = occasions.find(o => o.key === key);
+            }
+            renderSelectionView();
+            updateControlStates();
+        }
+
+        async function handleDownloadPdf() {
+            const { jsPDF } = window.jspdf;
+            const recipeElement = document.getElementById('recipe-content-to-capture');
+            if (!recipeElement) return;
+
+            showNotification("正在生成 PDF...", false);
+            try {
+                const canvas = await html2canvas(recipeElement, {
+                    backgroundColor: '#1c1917',
+                    scale: 2,
+                    useCORS: true
+                });
+                const imgData = canvas.toDataURL('image/png');
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                const pdfWidth = pdf.internal.pageSize.getWidth();
+                const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+                pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+                pdf.save(`${appState.currentRecipe.dishName}.pdf`);
+            } catch (error) {
+                console.error("PDF generation failed:", error);
+                showNotification("PDF 生成失敗。", true);
+            } finally {
+                 dom.notification.container.classList.add('hidden');
+            }
+        }
+
+        function handleDownloadTxt() {
+            const recipe = appState.currentRecipe;
+            if (!recipe) return;
+
+            let textContent = `菜名: ${recipe.dishName}\n\n`;
+            textContent += `--- 食材 ---\n`;
+            (recipe.ingredients || []).forEach(ing => {
+                textContent += `- ${ing.name} ${ing.form || ''}: ${ing.quantity}\n`;
+            });
+            textContent += `\n--- 步驟 ---\n`;
+            (recipe.steps || []).forEach((step, i) => {
+                textContent += `${i + 1}. ${step}\n`;
+            });
+            textContent += `\n--- 廚神語錄 ---\n`;
+            textContent += `"${recipe.chefQuote}"\n`;
+             if (recipe.pairing) {
+                textContent += `\n--- 侍酒師推薦 ---\n`;
+                textContent += `${recipe.pairing.name}: ${recipe.pairing.description}\n`;
+            }
+
+            const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${recipe.dishName}.txt`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+
+        async function handleGenerateSocialPost() {
+            appState.socialPost.isLoading = true;
+            renderSocialPostModal();
+            dom.socialPost.modal.classList.remove('hidden');
+
+            try {
+                const recipe = appState.currentRecipe;
+                const cuisine = translations['zh-TW']['cuisine_' + appState.selectedCuisine.key];
+                const textPrompt = prompts.generateSocialPost(recipe.dishName, recipe.introduction, cuisine, '繁體中文');
+                
+                const result = await callGeminiAPI(DISH_TEXT_MODEL, { contents: [{ parts: [{ text: textPrompt }] }] });
+                const postText = result.candidates[0].content.parts[0].text;
+                const parsedPost = parseJsonFromText(postText);
+                
+                if (!parsedPost || !parsedPost.post_text) throw new Error("Failed to parse social post data.");
+
+                appState.socialPost.text = parsedPost.post_text;
+            } catch (error) {
+                console.error("Social Post Generation Error:", error);
+                const t = translations['zh-TW'];
+                appState.socialPost.text = error.status === 503 ? t.serviceUnavailable : t.errorOccurred;
+            } finally {
+                appState.socialPost.isLoading = false;
+                renderSocialPostModal();
+            }
+        }
+
+        function renderSocialPostModal() {
+            const t = translations['zh-TW'];
+            const contentArea = dom.socialPost.contentArea;
+            
+            if (appState.socialPost.isLoading) {
+                contentArea.innerHTML = `<div class="text-center p-4"><div class="loader mx-auto"></div><p class="mt-4">${t.generatingSocialPost}</p></div>`;
+            } else if (appState.socialPost.text) {
+                contentArea.innerHTML = `
+                    <textarea id="social-post-textarea" class="w-full h-48 bg-neutral-900 border border-neutral-600 rounded-lg p-3 text-neutral-200 focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-colors">${appState.socialPost.text}</textarea>
+                    <button id="social-post-copy-button" class="mt-4 w-full bg-orange-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-orange-700 transition-colors">${t.copyToClipboard}</button>
+                `;
+                document.getElementById('social-post-copy-button').addEventListener('click', handleCopySocialPost);
+            }
+        }
+        
+        function handleCopySocialPost(e) {
+            const textarea = document.getElementById('social-post-textarea');
+            if (textarea) {
+                const isReadonly = textarea.readOnly;
+                textarea.readOnly = false;
+                
+                textarea.select();
+                textarea.setSelectionRange(0, 99999); 
+
+                try {
+                    document.execCommand('copy');
+                    const button = e.currentTarget;
+                    button.textContent = translations['zh-TW'].copied;
+                    setTimeout(() => {
+                        button.textContent = translations['zh-TW'].copyToClipboard;
+                    }, 2000);
+                } catch (err) {
+                    console.error('Oops, unable to copy', err);
+                    showNotification("複製失敗", true);
+                }
+                
+                textarea.readOnly = isReadonly;
+
+                if (window.getSelection) {
+                    window.getSelection().removeAllRanges();
+                } else if (document.selection) {
+                    document.selection.empty();
+                }
+            }
+        }
+        
+        // --- UI Updates & Helpers ---
+        function updateControlStates() {
+            const t = translations['zh-TW'];
+            
+            dom.chef.generateButton.disabled = !(appState.chefPhotoBase64 && appState.selectedCuisine);
+            
+            if (appState.isChefPhotoGenerated) {
+                dom.steps45Container.classList.remove('opacity-50', 'pointer-events-none');
+            } else {
+                dom.steps45Container.classList.add('opacity-50', 'pointer-events-none');
+            }
+
+            dom.generateButton.disabled = !(appState.selectedCuisine && appState.selectedOccasion && appState.isChefPhotoGenerated && !appState.isLoading);
+            dom.generateButtonText.textContent = (appState.isLoading && appState.currentView === 'selection') ? t.generatingDishes_10 : t.generateDishes_10;
+        }
+
+        function showNotification(message, isError = false) {
+             dom.notification.text.textContent = message;
+             dom.notification.container.classList.remove('hidden', 'bg-red-900/50', 'bg-green-900/50');
+             dom.notification.container.classList.add(isError ? 'bg-red-900/50' : 'bg-green-900/50');
+             
+             // Auto hide after 3 seconds
+             setTimeout(() => {
+                if(!dom.notification.container.classList.contains('hidden')) {
+                     dom.notification.container.classList.add('hidden');
+                }
+             }, 3000);
+        }
+        
+        function updateTranslations() {
+            const t = translations['zh-TW'];
+            document.querySelectorAll('[data-translate-key]').forEach(el => {
+                const key = el.dataset.translateKey;
+                if (t[key]) {
+                    el.textContent = t[key];
+                }
+            });
+        }
+        
+        function handleBack() {
+            if (appState.currentView === 'recipe') {
+                appState.currentView = 'dishes';
+            } else if (appState.currentView === 'dishes') {
+                appState.currentView = 'selection';
+                appState.dishes = [];
+            }
+            renderApp();
+        }
+
+        // --- Initialization ---
+        function initializeEventListeners() {
+            dom.generateButton.addEventListener('click', handleGenerateDishes);
+            dom.backButton.addEventListener('click', handleBack);
+            dom.notification.close.addEventListener('click', () => dom.notification.container.classList.add('hidden'));
+            dom.chef.uploadInput.addEventListener('change', handlePhotoUpload);
+            dom.chef.generateButton.addEventListener('click', handleGenerateChefPhoto);
+            dom.chef.regenerateButton.addEventListener('click', handleGenerateChefPhoto);
+            dom.chef.downloadButton.addEventListener('click', handleDownloadChefPhoto);
+            dom.socialPost.closeButton.addEventListener('click', () => {
+                dom.socialPost.modal.classList.add('hidden');
+                appState.socialPost = { text: null, isLoading: false };
+            });
+            dom.saveKeyButton.addEventListener('click', handleSaveKey);
+            dom.logoutButton.addEventListener('click', handleLogout);
+        }
+        
+        function initApp() {
+            const storedKey = localStorage.getItem('gemini_api_key');
+            if (storedKey) {
+                appState.apiKey = storedKey;
+                appState.currentView = 'selection';
+            } else {
+                appState.currentView = 'landing';
+            }
+            renderApp();
+        }
+
+        // --- App Start ---
+        initializeEventListeners();
+        initApp();
+
+    </script>
+</body>
+</html>
